@@ -434,6 +434,10 @@
   [request]
   (boolean (:identity request)))
 
+(def ^:dynamic *authenticated-fn*
+  "The predicate the `:auth-required?` handler uses."
+  authenticated?)
+
 (defn throw-unauthorized
   "Throw unauthorized exception."
   ([] (throw-unauthorized {}))
@@ -516,7 +520,7 @@
                     req#
                     (let [auth-required?# (:auth-required? merged-opts#)]
                       (if (and auth-required?#
-                               (not (authenticated? *request*)))
+                               (not (*authenticated-fn* *request*)))
                         {:status 403, :headers {}, :body nil}
                         (do
                           (when *sse-enabled*
@@ -859,6 +863,13 @@
               :jwt-secret - Secret for JWT token generation/validation
               :handler-options - A map of default options that will be merged with handler-specific options.
                                 Handler-specific options (provided via metadata) will override these defaults.
+              :authenticated-fn - (fn [request] ...) the :auth-required? gate answers from,
+                                in place of `authenticated?`. Lets an application decide
+                                authentication from more than the request's :identity — a
+                                retired account whose signed token still verifies, say.
+                                Guards handlers only; a view render is the application's
+                                own to gate. An exception propagates, so a predicate that
+                                cannot answer refuses.
               :secure-handlers - DEPRECATED. Use :handler-options {:auth-required? true} instead.
                                 When true, all handlers require authentication by default
                                 unless :auth-required? is explicitly set to false
@@ -952,7 +963,9 @@
                     *server-id* server-id
                     *sse-enabled* (get-in options [:sse :enabled])
                     session/*csrf-keyspec* csrf-keyspec
-                    *handler-options* (or (:handler-options options) {})]
+                    *handler-options* (or (:handler-options options) {})
+                    *authenticated-fn* (or (:authenticated-fn options)
+                                           authenticated?)]
             (handler-chain request)))]
 
     (ig/init
