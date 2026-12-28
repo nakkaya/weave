@@ -100,6 +100,18 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 if (typeof tailwind !== 'undefined') {
+    // The Tailwind Play runtime hands each build its new classes through
+    // one global and builds async. When a second build starts before the
+    // first reads it (Datastar data-class right after a patch), the first
+    // build's classes are replaced and never get CSS (Safari/Firefox).
+    // Keep every class instead of replacing.
+    const file = '/template.html';
+    const classes = new Set((self[file] || '').split(' ').filter(Boolean));
+    Object.defineProperty(self, file, {
+        configurable: true,
+        get: () => Array.from(classes).join(' '),
+        set: (v) => { for (const c of v.split(' ')) if (c) classes.add(c); }
+    });
     tailwind.config = {darkMode: "class"};
 }
 window.initDarkMode();
